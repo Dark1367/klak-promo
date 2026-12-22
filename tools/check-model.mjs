@@ -1,0 +1,24 @@
+// Проверка .glb: каждая клавиша и каждый слой отдельными объектами, размер до 5 МБ
+import { statSync } from 'node:fs'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { MeshoptDecoder } from 'meshoptimizer'
+
+const FILE = 'public/models/klak-promo.glb'
+await MeshoptDecoder.ready
+const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read(FILE)
+const nodes = doc.getRoot().listNodes().filter((n) => n.getMesh())
+const names = nodes.map((n) => n.getName())
+const by = (p) => names.filter((n) => n.startsWith(p))
+const tris = (m) => m.listPrimitives().reduce((s, p) => s + p.getIndices().getCount() / 3, 0)
+const ok = (label, test, info = '') => { console.log(test ? 'OK  ' : 'НЕТ ', label, info); if (!test) process.exitCode = 1 }
+
+const mb = statSync(FILE).size / 1e6
+ok('размер до 5 МБ', mb < 5, `${mb.toFixed(2)} МБ`)
+ok('имена не повторяются', new Set(names).size === names.length, `${names.length} объектов`)
+ok('клавиши отдельно', by('Key_').length === 82, by('Key_').length)
+ok('у каждой клавиши свой свитч', by('Key_').every((n) => names.includes(n.replace('Key_', 'Switch_'))))
+ok('свитчи делят одну сетку', new Set(nodes.filter((n) => n.getName().startsWith('Switch_Key')).map((n) => n.getMesh())).size === 1)
+for (const n of ['Plate', 'PCB', 'PCB_Parts', 'Encoder', 'Case_Top', 'Case_Seam', 'Case_Bottom', 'Battery', 'Knob', 'Cable', 'Cable_Plug', 'Stem_linear', 'Stem_tactile', 'Stem_clicky', 'Stem_ClickJacket', 'Switch_Spring', 'Contact_Moving', 'Contact_Fixed', 'Switch_Pins']) ok(n, names.includes(n))
+ok('пружина сжимается', nodes.find((n) => n.getName() === 'Switch_Spring').getMesh().listPrimitives()[0].listTargets().length === 1)
+console.log('треугольников в кадре', nodes.reduce((s, n) => s + tris(n.getMesh()), 0), 'в файле', doc.getRoot().listMeshes().reduce((s, m) => s + tris(m), 0))

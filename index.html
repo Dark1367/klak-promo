@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KLAK 75 Pro: механическая клавиатура</title>
+  <meta name="description" content="KLAK 75 Pro: алюминиевый корпус, hot-swap и три режима подключения. Разберите клавиатуру по слоям, загляните внутрь свитча и попечатайте прямо на странице.">
+  <meta name="theme-color" content="#101113">
+  <meta property="og:title" content="KLAK 75 Pro">
+  <meta property="og:description" content="Разберите клавиатуру по слоям, загляните внутрь свитча и попечатайте прямо на странице.">
+  <meta property="og:image" content="https://dark1367.github.io/klak-promo/textures/poster.jpg">
+  <meta property="og:url" content="https://dark1367.github.io/klak-promo/">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="#hero" aria-label="KLAK 75 Pro, в начало">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="2" y="7" width="36" height="31" rx="10" fill="#7fa61c"/><g class="logo__cap"><rect x="6" y="3" width="28" height="26" rx="7.5" fill="#c8ff3d"/><rect x="9" y="5.5" width="22" height="20" rx="5.5" fill="#d9ff70" opacity=".55"/><path d="M15.5 10v11.5M24.5 10l-7.2 5.8 7.6 5.7" fill="none" stroke="#111208" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+      <span>KLAK 75 Pro</span>
+    </a>
+    <button class="sound" type="button" aria-pressed="false" data-sound><span class="sound__bars" aria-hidden="true"><i></i><i></i><i></i></span><span data-sound-text>Звук выключен</span></button>
+    <a class="button button--small" data-link="buy">Купить</a>
+  </header>
+
+  <nav class="gauge" aria-label="Разделы">
+    <span class="gauge__fill" aria-hidden="true"></span>
+    <span class="gauge__value" aria-hidden="true">0,0 мм</span>
+  </nav>
+
+  <canvas class="scene" aria-hidden="true"></canvas>
+
+  <main>
+    <section id="hero" aria-labelledby="t-hero">
+      <div class="back"><h1 class="klak" id="t-hero" aria-label="KLAK 75 Pro"><span class="klak__l" aria-hidden="true"><b>K</b></span><span class="klak__l" aria-hidden="true"><b>L</b></span><span class="klak__l" aria-hidden="true"><b>A</b></span><span class="klak__l" aria-hidden="true"><b>K</b></span></h1></div>
+      <div class="front"><p class="hero__lead"><span>Алюминиевый корпус, hot-swap</span><span>и три режима подключения.</span></p></div>
+    </section>
+
+    <section id="layers" aria-labelledby="t-layers">
+      <div class="back"><h2 class="layers__title" id="t-layers" aria-label="Четыре слоя"><span class="line" aria-hidden="true" data-split>Четыре</span><span class="line" aria-hidden="true" data-split>слоя</span></h2></div>
+      <div class="front">
+        <ol class="labels">
+          <li><h3>Кейкапы</h3><p>PBT, надписи double-shot</p><i></i></li>
+          <li><h3>Свитчи</h3><p>Hot-swap, меняются без пайки</p><i></i></li>
+          <li><h3>Плата</h3><p>Крепление gasket</p><i></i></li>
+          <li><h3>Корпус</h3><p>Фрезерованный алюминий, 1,4 кг</p><i></i></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="switch" aria-labelledby="t-switch">
+      <div class="front">
+        <h2 class="switch__title" id="t-switch"><span>Внутри</span><br><span>свитча</span></h2>
+        <div class="stroke">
+          <p class="stroke__value"><span data-mm>0,0</span> мм</p>
+          <p class="stroke__state" data-state>Листайте: скролл давит на шток</p>
+        </div>
+        <div class="picker" role="group" aria-label="Тип свитча" data-picker></div>
+      </div>
+    </section>
+
+    <section id="type" aria-labelledby="t-type">
+      <div class="back"><p class="typed" data-typed aria-hidden="true"></p></div>
+      <div class="front">
+        <h2 class="type__hint" id="t-type">Печатайте на своей клавиатуре<br>или нажимайте клавиши мышью</h2>
+        <p class="type__switch">Свитч: <b data-current-switch>Lime Linear</b><br><button class="link" type="button" data-sound-hint>Включить звук</button></p>
+      </div>
+    </section>
+
+    <section id="caps" aria-labelledby="t-caps">
+      <div class="front">
+        <div class="caps__info"><h2 id="t-caps">Три набора кейкапов</h2><p data-caps-about></p></div>
+        <div class="caps" role="group" aria-label="Набор кейкапов" data-caps></div>
+      </div>
+    </section>
+
+    <section id="final" aria-labelledby="t-final">
+      <div class="back"><p class="price" aria-label="Цена 12 900 рублей"></p></div>
+      <div class="front">
+        <div class="buy">
+          <h2 id="t-final">KLAK 75 Pro</h2>
+          <p>Алюминий, gasket, 2.4 ГГц, Bluetooth 5.1 и <span class="nowrap">USB-C</span>. Аккумулятор 4000 мА·ч.</p>
+          <div class="buy__actions"><a class="button" data-link="buy">Купить</a><a class="button button--ghost" data-link="builder">Собрать свою</a></div>
+        </div>
+        <footer class="footer"><span>KLAK</span><span>Слезкин</span></footer>
+      </div>
+    </section>
+  </main>
+  <div class="track" aria-hidden="true"></div>
+  <p class="sr" role="status" aria-live="polite" data-live></p>
+  <noscript><p class="fallback">Для 3D-сцены нужен JavaScript. <a href="https://dark1367.github.io/kr5-react-shop/catalog/klak-75-pro">KLAK 75 Pro в магазине</a></p></noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
