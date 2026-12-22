@@ -35,7 +35,7 @@ export async function createStage(canvas, { calm, onProgress }) {
   RectAreaLightUniformsLib.init()
 
   const [gltf, pcb] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}models/klak-promo.glb`, (e) => onProgress?.(e.loaded / 1200000)),
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}models/klak-promo.glb`, (e) => onProgress?.(e.loaded / 1320000)),
     new THREE.TextureLoader().loadAsync(`${base}textures/pcb.webp`),
   ])
 
@@ -149,7 +149,7 @@ export async function createStage(canvas, { calm, onProgress }) {
     camera.updateMatrixWorld()
     const high = 2 * SHOW * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) // высота кадра на этом расстоянии
     showEuler.set(degToRad(s.showX), degToRad(s.showY) + pointer.x * 0.12, 0)
-    local.compose(showPos.set(high * s.showDx, high * s.showDy, -SHOW), showQ.setFromEuler(showEuler), showS.setScalar((high * 0.76) / 1.95))
+    local.compose(showPos.set(high * s.showDx, high * s.showDy, -SHOW), showQ.setFromEuler(showEuler), showS.setScalar((high * 0.70) / 1.95))
     // сдвиг кадра камеры не должен сдвигать свитч
     const unit = Math.min(size.w, size.h * RATIO)
     local.elements[12] += (s.shiftX * unit / size.h) * high

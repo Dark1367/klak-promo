@@ -33,14 +33,19 @@ npm run dev
 | `blender/build_model.py` | сборка модели из исходного `.blend` |
 | `blender/pcb_texture.py` | рисунок платы |
 
+## Скорость прокрутки
+
+Константа `SCREENS` в `src/main.js`: сколько высот окна занимает единица времени истории. Меньше число, быстрее страница.
+
 ## Модель
 
-`public/models/klak-promo.glb`, 1,2 МБ, сжатие Meshopt. Проверка имён и размера: `npm run check:model`.
+`public/models/klak-promo.glb`, 1,3 МБ, сжатие Meshopt. Проверка имён и размера: `npm run check:model`.
 
 - `Key_*`: 82 клавиши, имя совпадает с кодом клавиши в браузере (`Key_KeyK`, `Key_Enter`).
 - `Switch_*`: свитч под каждой клавишей, все делят одну сетку.
 - `Plate`, `PCB`, `Case`, `Battery`, `Knob`, `Cable`: слои и корпус.
-- `Stem_linear`, `Stem_tactile`, `Stem_clicky`, `Switch_Spring`, `Contact_*`: механизм свитча для разреза.
+- `SW_*`: подробный свитч для разреза: корпус, штоки трёх типов, муфта, пружина, контакты, пластина и плата с гнездом hot-swap.
+- `Stem_*`: упрощённые штоки для остальных свитчей.
 
 Пересобрать модель (нужен Python с пакетом `bpy`):
 

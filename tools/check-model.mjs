@@ -19,6 +19,6 @@ ok('имена не повторяются', new Set(names).size === names.lengt
 ok('клавиши отдельно', by('Key_').length === 82, by('Key_').length)
 ok('у каждой клавиши свой свитч', by('Key_').every((n) => names.includes(n.replace('Key_', 'Switch_'))))
 ok('свитчи делят одну сетку', new Set(nodes.filter((n) => n.getName().startsWith('Switch_Key')).map((n) => n.getMesh())).size === 1)
-for (const n of ['Plate', 'PCB', 'PCB_Parts', 'Encoder', 'Case', 'Battery', 'Knob', 'Cable', 'Cable_Plug', 'Stem_linear', 'Stem_tactile', 'Stem_clicky', 'Stem_ClickJacket', 'Switch_Spring', 'Contact_Moving', 'Contact_Fixed', 'Switch_Pins']) ok(n, names.includes(n))
-ok('пружина сжимается', nodes.find((n) => n.getName() === 'Switch_Spring').getMesh().listPrimitives()[0].listTargets().length === 1)
+for (const n of ['Plate', 'PCB', 'PCB_Parts', 'Encoder', 'Case', 'Battery', 'Knob', 'Cable', 'Cable_Plug', 'Stem_linear', 'Stem_tactile', 'Stem_clicky', 'SW_Base', 'SW_Top', 'SW_Logo', 'SW_Stem_linear', 'SW_Stem_tactile', 'SW_Stem_clicky', 'SW_Jacket', 'SW_Spring', 'SW_Contact_Moving', 'SW_Contact_Fixed', 'SW_Pins', 'SW_Plate', 'SW_PCB', 'SW_Socket', 'SW_Pads']) ok(n, names.includes(n))
+ok('пружина сжимается', nodes.find((n) => n.getName() === 'SW_Spring').getMesh().listPrimitives()[0].listTargets().length === 1)
 console.log('треугольников в кадре', nodes.reduce((s, n) => s + tris(n.getMesh()), 0), 'в файле', doc.getRoot().listMeshes().reduce((s, m) => s + tris(m), 0))

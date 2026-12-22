@@ -37,7 +37,7 @@ export class Keyboard {
     this.cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1000)
     this.uniforms = {
       uKeys: { value: null }, uGlow: { value: 0 }, uGlowColor: { value: MOODS.stock.glow.clone() }, uOpen: { value: 0 },
-      uCutNormal: { value: new THREE.Vector3(0, 0, 1) }, uCutColor: { value: new THREE.Color(0.115, 0.128, 0.146) },
+      uCutNormal: { value: new THREE.Vector3(0, 0, 1) },
     }
     const nodes = {}
     gltf.scene.updateMatrixWorld(true)
@@ -109,17 +109,20 @@ export class Keyboard {
   }
 
   // Материал, который красиво режется плоскостью: на месте среза видна сплошная стенка
-  cuttable(params, glow = 0) {
+  cuttable(params, section, glow = 0) {
+    const cutColor = { value: new THREE.Color(section) }
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, clippingPlanes: [this.cutPlane], ...params })
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.uniforms)
+      Object.assign(s.uniforms, this.uniforms, { uCutColor: cutColor })
       s.fragmentShader = `uniform vec3 uCutNormal; uniform vec3 uCutColor; uniform float uGlow; uniform vec3 uGlowColor;\n${s.fragmentShader}`
         .replace('#include <map_fragment>', '#include <map_fragment>\nif(!gl_FrontFacing) diffuseColor.rgb=uCutColor;')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(!gl_FrontFacing) roughnessFactor=.62;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(!gl_FrontFacing) roughnessFactor=.5;')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(!gl_FrontFacing) metalnessFactor=0.;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(!gl_FrontFacing) normal=uCutNormal;')
-        .replace('#include <emissivemap_fragment>', `if(gl_FrontFacing) totalEmissiveRadiance+=uGlowColor*uGlow*${glow.toFixed(2)}; else totalEmissiveRadiance+=uCutColor*.62;`)
+        .replace('#include <emissivemap_fragment>', `if(gl_FrontFacing) totalEmissiveRadiance+=uGlowColor*uGlow*${glow.toFixed(2)}; else totalEmissiveRadiance+=uCutColor*.55;`)
     }
+    m.alphaToCoverage = true // ровный край среза без лесенки
+    m.userData.cutColor = cutColor.value
     m.customProgramCacheKey = () => `cut${glow}${params.map ? 'm' : ''}`
     return m
   }
@@ -157,6 +160,7 @@ export class Keyboard {
     textures.pcb.colorSpace = THREE.SRGBColorSpace
     textures.pcb.flipY = false
     textures.pcb.anisotropy = 8
+    this.pcbMap = textures.pcb
     add(layers.pcb, 'PCB', std({ map: textures.pcb, roughness: 0.42, metalness: 0.05 }))
     add(layers.pcb, 'PCB_Parts', solder)
     // крутилка вращается вокруг своей оси
@@ -204,37 +208,60 @@ export class Keyboard {
     // Свитч K живёт отдельно: выходит из клавиатуры к зрителю и раскрывается
     this.solo = new THREE.Group()
     this.home = home
-    const cut = this.cuttable({ color: 0x3a4047, roughness: 0.4 })
-    const shell = new THREE.Mesh(housing, cut)
-    shell.castShadow = shell.receiveShadow = true
-    this.solo.add(shell)
-    this.stemMaterial = new THREE.MeshStandardMaterial({ color: '#c8ff3d', roughness: 0.4 })
-    this.stems = Object.fromEntries(['linear', 'tactile', 'clicky'].map((k) => {
-      const g = geo(`Stem_${k}`, home)
-      const one = new THREE.Mesh(g, this.stemMaterial)
-      one.castShadow = one.receiveShadow = true
-      this.solo.add(one)
-      return [k, { all: instanced(g, this.stemMaterial, others), one }]
-    }))
+    const std = (o) => new THREE.MeshStandardMaterial(o)
+    const part = (name, material, parent = this.solo) => {
+      const m = new THREE.Mesh(geo(name, home), material)
+      m.castShadow = m.receiveShadow = true
+      m.frustumCulled = false
+      parent.add(m)
+      return m
+    }
+    // корпус свитча: тёмный низ и дымчатый верх, у каждой детали свой цвет среза
+    part('SW_Base', this.cuttable({ color: 0x24272b, roughness: 0.46 }, '#5b626b'))
+    part('SW_Top', this.cuttable({ color: 0x6d747c, roughness: 0.3 }, '#a3abb4'))
+    this.stemMaterial = std({ color: '#c8ff3d', roughness: 0.4 })
+    this.stemCut = this.cuttable({ color: '#c8ff3d', roughness: 0.34 }, '#c8ff3d')
+    part('SW_Logo', this.stemMaterial)
+    this.stems = Object.fromEntries(['linear', 'tactile', 'clicky'].map((k) => [k, {
+      all: instanced(geo(`Stem_${k}`, home), this.stemMaterial, others),
+      one: part(`SW_Stem_${k}`, this.stemCut),
+    }]))
+    // детали с деформацией: пружина сжимается, вилка контакта пружинит
     this.cutParts = new THREE.Group()
     this.cutParts.position.copy(home).multiplyScalar(-1)
     this.solo.add(this.cutParts)
-    const jacket = new THREE.MeshStandardMaterial({ color: 0xdfe6ec, roughness: 0.35 })
-    const steel = new THREE.MeshStandardMaterial({ color: 0xc9c6bc, metalness: 1, roughness: 0.26 })
-    const make = (name, material) => {
+    const gold = std({ color: 0xf0b765, metalness: 0.85, roughness: 0.28, emissive: 0xb87a2c, emissiveIntensity: 0.22 })
+    const morph = (name, material) => {
       const n = nodes[name]
       const m = new THREE.Mesh(n.geometry, material)
       m.applyMatrix4(n.matrix)
-      if (n.morphTargetInfluences) m.morphTargetInfluences = [0]
+      m.morphTargetInfluences = [0]
       m.castShadow = m.receiveShadow = true
       m.frustumCulled = false
       this.cutParts.add(m)
       return m
     }
-    this.mech = { spring: make('Switch_Spring', steel), moving: make('Contact_Moving', this.materials.copper), jacket: make('Stem_ClickJacket', jacket) }
-    make('Contact_Fixed', this.materials.copper)
-    make('Switch_Pins', this.materials.copper)
-    this.mech.jacketY = this.mech.jacket.position.y
+    this.mech = {
+      spring: morph('SW_Spring', std({ color: 0xd4d2ca, metalness: 1, roughness: 0.2 })),
+      moving: morph('SW_Contact_Moving', gold),
+      jacket: part('SW_Jacket', this.cuttable({ color: 0xe4eaf0, roughness: 0.34 }, '#c9d2da')),
+    }
+    this.mech.moving.material.side = THREE.DoubleSide
+    part('SW_Contact_Fixed', gold)
+    part('SW_Pins', gold)
+    // пластина и плата, в которые свитч защёлкивается без пайки
+    this.seat = new THREE.Group()
+    this.solo.add(this.seat)
+    part('SW_Plate', this.cuttable({ color: 0x585d64, metalness: 0.8, roughness: 0.42 }, '#8d949c'), this.seat)
+    const board = this.cuttable({ map: this.pcbMap, roughness: 0.42 }, '#2c3a34')
+    const slab = nodes.SW_PCB
+    const slabMesh = new THREE.Mesh(slab.geometry, board)
+    slabMesh.applyMatrix4(slab.matrix)
+    slabMesh.position.sub(home)
+    slabMesh.castShadow = slabMesh.receiveShadow = true
+    this.seat.add(slabMesh)
+    part('SW_Socket', this.cuttable({ color: 0x15171a, roughness: 0.45 }, '#3d434a'), this.seat)
+    part('SW_Pads', this.materials.solder, this.seat)
   }
 
   setSwitch(kind, color) {
@@ -325,6 +352,8 @@ export class Keyboard {
     // штоки видны, только когда кейкапы подняты
     const open = s.burst > 0.02
     Object.entries(this.stems).forEach(([k, { all, one }]) => { all.visible = k === this.kind && open; one.visible = k === this.kind && (open || s.solo > 0) })
+    this.stemCut.color.copy(this.stemMaterial.color)
+    this.stemCut.userData.cutColor.copy(this.stemMaterial.color).multiplyScalar(0.62)
     if (this.stemTarget && !this.stemMaterial.color.equals(this.stemTarget)) {
       this.stemMaterial.color.lerp(this.stemTarget, 1 - Math.exp(-dt * 9))
       if (Math.abs(this.stemMaterial.color.r - this.stemTarget.r) + Math.abs(this.stemMaterial.color.g - this.stemTarget.g) + Math.abs(this.stemMaterial.color.b - this.stemTarget.b) < 0.004) this.stemMaterial.color.copy(this.stemTarget)
@@ -332,11 +361,13 @@ export class Keyboard {
     }
     const stroke = s.stroke
     this.stems[this.kind].one.position.y = -stroke * 0.4
-    this.cutParts.visible = s.cut > 0.02
+    this.cutParts.visible = s.solo > 0.02
+    this.seat.visible = s.seat > 0.001
+    this.seat.position.y = -(1 - s.seat) * 2.6
     this.mech.spring.morphTargetInfluences[0] = stroke
-    this.mech.moving.morphTargetInfluences[0] = clamp(stroke * 2.1 - 0.15, 0, 1)
+    this.mech.moving.morphTargetInfluences[0] = clamp((stroke - 0.36) / 0.16, 0, 1) // вилка замыкается у точки срабатывания
     // у кликающего свитча муфта ждёт и резко догоняет шток: так рождается щелчок
-    this.mech.jacket.position.y = this.mech.jacketY - (stroke < 0.55 ? stroke * 0.12 : lerp(0.066, stroke * 0.4, clamp((stroke - 0.55) / 0.04, 0, 1)))
+    this.mech.jacket.position.y = -(stroke < 0.53 ? stroke * 0.14 : lerp(0.074, stroke * 0.4, clamp((stroke - 0.53) / 0.04, 0, 1)))
 
     this.group.updateMatrixWorld()
     this.placeSolo(s)

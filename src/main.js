@@ -14,7 +14,7 @@ const $$ = (s) => [...document.querySelectorAll(s)]
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = gsap.utils.clamp(0, 1)
 const root = document.documentElement
-const SCREENS = 0.86 // сколько высот окна занимает единица времени истории
+const SCREENS = 0.46 // сколько высот окна занимает единица времени истории
 const sound = createSound()
 let stage
 let time = 0 // текущее время истории
@@ -300,6 +300,7 @@ const ticks = $$('.gauge a')
 const cues = [
   [T.press + 0.28, () => sound.press('tactile', 1.2, 0, 1.6)],
   [T.burst + 0.2, () => sound.release('linear', 1.2)],
+  [T.out + 0.8, () => sound.press('clicky', 0.8, 0, 1.3)],
   [T.typeEnd + 0.11, () => sound.press(current().kind, 1.2, 0.4, 1.4)],
   [T.land, () => sound.thud()],
   [T.land + 0.5, () => sound.press('tactile', 0.5, -0.3, 1.2)],
@@ -429,7 +430,7 @@ async function start() {
     tl.time(SECTIONS[0].rest)
     onTime(SECTIONS[0].rest)
   } else {
-    ScrollTrigger.create({ start: 0, end: 'max', scrub: 0.55, animation: tl })
+    ScrollTrigger.create({ start: 0, end: 'max', scrub: 0.3, animation: tl })
     tl.eventCallback('onUpdate', () => onTime(tl.time()))
     onTime(0)
     if (scrollY > innerHeight * 0.3) finishIntro()

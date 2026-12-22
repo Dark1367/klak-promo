@@ -33,7 +33,7 @@ const HOME = { bx: 0, by: 2.45, bz: 0, rx: 6, ry: 0, rz: 0 }
 export const state = {
   ...POSE.hero, ...HOME, follow: 1,
   burst: 0, capsY: 0, swY: 0, plateY: 0, pcbY: 0, bodyY: 0, pressAll: 0, shock: 0, enter: 0, knob: 0,
-  solo: 0, showX: 14, showY: -20, showDx: -0.05, showDy: 0.03, cut: 0, raw: 0, stroke: 0, cable: 0, floor: 0, word: 0, knock: 0,
+  solo: 0, showX: 15, showY: -21, showDx: -0.05, showDy: 0.015, cut: 0, seat: 0, raw: 0, stroke: 0, cable: 0, floor: 0, word: 0, knock: 0,
   keyI: 1.5, rimI: 0.9, envI: 0.42, envR: 0, glow: 0, stripI: 0, stripX: -34,
 }
 
@@ -81,7 +81,8 @@ export function createStory() {
   tl.to(S, { solo: 1, duration: 0.95, ease: 'power2.inOut' }, T.out)
     .to(S, { by: -46, rx: 24, duration: 0.95, ease: 'power2.in' }, T.out + 0.08)
     .to(S, { follow: 0.12, envR: 40, envI: 0.95, keyI: 2.0, rimI: 1.8, duration: 0.8 }, T.out + 0.2)
-    .to(S, { cut: 1, duration: 0.5, ease: 'power1.inOut' }, T.out + 0.82)
+    .to(S, { seat: 1, duration: 0.42, ease: press }, T.out + 0.72) // плата защёлкивается снизу
+    .to(S, { cut: 1, duration: 0.45, ease: 'power1.inOut' }, T.out + 0.9)
     .fromTo('.switch__title span', { clipPath: 'inset(-10% 100% -10% 0%)' }, { clipPath: 'inset(-10% -5% -10% 0%)', duration: 0.4, ease: 'power1.inOut', stagger: 0.08 }, 4.75)
     .fromTo('.stroke', { yPercent: 160 }, { yPercent: 0, duration: 0.4, ease: 'power3.out' }, 4.9)
     .fromTo('.pick', { scaleX: 0, transformOrigin: '100% 50%' }, { scaleX: 1, duration: 0.36, ease: 'power3.out', stagger: 0.07 }, 4.85)
@@ -93,7 +94,8 @@ export function createStory() {
   // ---------- 3 → 4. Свитч закрывается и ныряет в гнездо, кейкапы опускаются волной ----------
   tl.to(S, { raw: 0, duration: 0.2, ease: 'power3.out' }, T.exit)
     .to('.switch__title, .stroke, .picker', { yPercent: -420, duration: 0.3, ease: 'power2.in', stagger: 0.02 }, T.exit)
-    .to(S, { cut: 0, duration: 0.26, ease: 'power2.in' }, T.exit + 0.08)
+    .to(S, { cut: 0, duration: 0.24, ease: 'power2.in' }, T.exit + 0.04)
+    .to(S, { seat: 0, duration: 0.24, ease: 'power2.in' }, T.exit + 0.16)
     .set(S, { ...POSE.type, ry: 0, bodyY: 0, pcbY: 0, plateY: 0, swY: 0, capsY: 9 }, T.exit + 0.02)
     .to(S, { by: HOME.by, rx: HOME.rx, duration: 0.5, ease: 'power3.out' }, T.exit + 0.3)
     .to(S, { solo: 0, duration: 0.5, ease: 'power2.in' }, T.exit + 0.36)

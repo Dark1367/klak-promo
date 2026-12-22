@@ -180,54 +180,133 @@ def stem(name, kind):
             activate(b); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); boolean(s, [b], 'UNION')
     smooth(s, 30); return s
 stems = [stem('Stem_linear', 'linear'), stem('Stem_tactile', 'tactile'), stem('Stem_clicky', 'clicky')]
-jacket = box('Stem_ClickJacket', (0, 0, .02), (.60, .46, .14), M['jacket'], .025); boolean(jacket, [cyl('h', (0, 0, .02), .215, .4, M['jacket'], 28)]); smooth(jacket, 30)
 
-def ribbon(name, base_pts, press_pts, width, y, m, thick=.018):
-    """Лепесток контакта: полоса по точкам (x, z); shape key Press отжимает её штоком"""
-    def verts(pts):
-        out = []
-        for i, (x, z) in enumerate(pts):
-            a, b = Vector(pts[max(i-1, 0)]), Vector(pts[min(i+1, len(pts)-1)]); t = (b - a).normalized(); n = Vector((-t.y, t.x)) * thick / 2
-            for yy in (y - width/2, y + width/2):
-                out += [(x + n.x, yy, z + n.y), (x - n.x, yy, z - n.y)]
-        return out
-    v = verts(base_pts); f = []
-    n = len(base_pts)
-    for i in range(n - 1):
-        a, b = i*4, (i+1)*4
-        f += [(a, b, b+2, a+2), (a+1, a+3, b+3, b+1), (a, a+1, b+1, b), (a+2, b+2, b+3, a+3)]
-    f += [(0, 2, 3, 1), (4*n-4, 4*n-3, 4*n-1, 4*n-2)]
-    me = D.meshes.new(name); me.from_pydata(v, [], f); me.materials.append(m); me.update(); o = link(O.new(name, me))
-    o.shape_key_add(name='Basis'); k = o.shape_key_add(name='Press')
-    for i, c in enumerate(verts(press_pts)): k.data[i].co = c
-    activate(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
-    return o
-N = 18
-zs = [-.40 + .66 * i / (N-1) for i in range(N)]
-bump = lambda z: math.exp(-((z - .02) / .10) ** 2)
-fixed = ribbon('Contact_Fixed', [(.555, z) for z in zs], [(.555, z) for z in zs], .30, .14, M['copper'])
-moving = ribbon('Contact_Moving', [(.505 - .045 * bump(z) - .02, z) for z in zs], [(.505 + .028 * bump(z) - .02 * (z < -.2), z) for z in zs], .30, .14, M['copper'])
-pins = join('Switch_Pins', [box('a', (-.381, .254, -.72), (.13, .035, .46), M['copper'], .012, 1), box('b', (.254, .508, -.72), (.13, .035, .46), M['copper'], .012, 1)])
+# ---------- 2б. подробный свитч для раздела «Внутри свитча» ----------
+# Устройство как у MX: ножки штока держат вилку контакта раскрытой, при нажатии она пружинит внутрь и замыкается
+def finish(o, angle=32):
+    smooth(o, angle); m = o.modifiers.new('w', 'WEIGHTED_NORMAL'); m.keep_sharp = True; apply_mods(o); return o
+def rot_cyl(c, r, h, axis, m, v=28):
+    o = cyl('rc', (0, 0, 0), r, h, m, v); o.rotation_euler = (0, math.pi/2, 0) if axis == 'x' else (math.pi/2, 0, 0); o.location = c
+    activate(o); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); return o
+def prism(name, pts, y0, y1, m, bev=.008):
+    """Профиль в плоскости x-z, вытянутый по y"""
+    bm = bmesh.new(); a_ = [bm.verts.new((x, y0, z)) for x, z in pts]; b_ = [bm.verts.new((x, y1, z)) for x, z in pts]; n = len(pts)
+    bm.faces.new(a_); bm.faces.new(b_[::-1])
+    for i in range(n): bm.faces.new((a_[i], b_[i], b_[(i+1) % n], a_[(i+1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bev: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev, segments=2, profile=.5, affect='EDGES')
+    me = D.meshes.new(name); bm.to_mesh(me); bm.free(); me.materials.append(m); return link(O.new(name, me))
+H, HT, ST, GOLD = M['housing'], M['top'], M['stem'], M['copper']
 
-def helix(z0, z1, turns=9.5, r=.158, wire=.0165, per=22, ring=7):
-    n = int(turns * per); out = []
+# нижняя часть корпуса
+b0 = box('SW_Base', (0, 0, -.25), (1.39, 1.39, .50), H, .045, 3)
+boolean(b0, [box('f', (0, 0, .05), (1.56, 1.56, .10), H, .022, 3)], 'UNION')
+for sx in (-1, 1): boolean(b0, [prism('clip', [(sx*.66, -.16), (sx*.745, -.185), (sx*.70, -.34), (sx*.66, -.36)], -.26, .26, H, .008)], 'UNION')   # защёлки под пластину
+boolean(b0, [box('c', (0, 0, -.10), (1.19, 1.19, .60), H, .05, 3)])
+boolean(b0, [box('n', (0, .70, .02), (.34, .22, .2), H, .01, 1), box('n', (0, -.70, .02), (.34, .22, .2), H, .01, 1)])
+boolean(b0, [cyl('tube', (0, 0, -.25), .135, .34, H, 40)], 'UNION')
+boolean(b0, [cyl('seat', (0, 0, -.385), .225, .05, H, 40)], 'UNION')
+boolean(b0, [cyl('pin', (0, 0, -.655), .195, .33, H, 40)], 'UNION');
+boolean(b0, [cyl('bore', (0, 0, -.33), .082, .80, H, 32)])
+for x in (-.508, .508): boolean(b0, [cyl('post', (x, 0, -.62), .085, .27, H, 24)], 'UNION')
+for x in (-.42, .30): boolean(b0, [box('rib', (x, .555, -.15), (.05, .10, .46), H, .008, 1)], 'UNION')
+finish(b0)
+
+# верхняя часть: скосы, окна защёлок, фаска у отверстия, логотип
+t0 = box('SW_Top', (0, 0, .365), (1.38, 1.38, .53), HT, .055, 4, .82)
+boolean(t0, [box('i', (0, 0, .30), (1.20, 1.20, .49), HT, .03, 2, .82)])
+boolean(t0, [box('w', (0, 0, .60), (.76, .62, .5), HT, .035, 3)])
+boolean(t0, [box('bev', (0, 0, .655), (.86, .72, .08), HT, .03, 2)])
+for sx in (-1, 1): boolean(t0, [box('win', (sx*.69, .30, .19), (.20, .20, .10), HT, .012, 1), box('win', (sx*.69, -.30, .19), (.20, .20, .10), HT, .012, 1)])
+for sy in (-1, 1): boolean(t0, [box('led', (0, sy*.66, .22), (.40, .22, .16), HT, .012, 1)])
+finish(t0)
+lt = D.curves.new('t', 'FONT'); lt.body = 'KLAK'; lt.size = .165; lt.align_x = 'CENTER'; lt.align_y = 'CENTER'; lt.extrude = .006; lt.space_character = 1.12
+lt.font = D.fonts.load('/usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf'); lo = link(O.new('SW_Logo', lt)); activate(lo); bpy.ops.object.convert(target='MESH'); logo = bpy.context.object
+logo.data.materials.clear(); logo.data.materials.append(ST); logo.data.transform(Matrix.Translation((0, .455, .632)))
+
+# шток: площадка со скосами, направляющие, стержень, крестовина
+LEG = dict(linear=[(.345, .34), (.500, .34), (.500, .10), (.440, -.05), (.345, -.05)],
+           tactile=[(.345, .34), (.488, .34), (.488, .18), (.532, .115), (.532, .075), (.480, .01), (.430, -.05), (.345, -.05)],
+           clicky=[(.345, .34), (.470, .34), (.470, .20), (.430, .17), (.345, .17)])
+def fine_stem(kind):
+    o = box('SW_Stem_' + kind, (0, 0, .40), (.70, .55, .38), ST, .05, 4, .93)
+    boolean(o, [box('skirt', (0, 0, .235), (.735, .585, .09), ST, .02, 3)], 'UNION')
+    boolean(o, [prism('railL', [(-.36, .22), (-.455, .22), (-.455, .40), (-.40, .47), (-.34, .47)], -.14, .14, ST, .012)], 'UNION')
+    boolean(o, [cyl('cav', (0, 0, .26), .205, .46, ST, 44)])
+    boolean(o, [cyl('rod', (0, 0, .235), .064, .53, ST, 28)], 'UNION'); boolean(o, [cyl('rt', (0, 0, -.06), .064, .07, ST, 28, .064)], 'UNION')
+    for y in (-.155, .155): boolean(o, [prism('leg', LEG[kind], y - .045, y + .045, ST, .010)], 'UNION')
+    boolean(o, [box('cx', (0, 0, .755), (.405, .130, .39), ST, .018, 2)], 'UNION'); boolean(o, [box('cy', (0, 0, .755), (.115, .405, .39), ST, .018, 2)], 'UNION')
+    boolean(o, [box('ring', (0, 0, .595), (.50, .50, .03), ST, .012, 2)], 'UNION')
+    return finish(o, 30)
+fines = [fine_stem(k) for k in ('linear', 'tactile', 'clicky')]
+# муфта кликающего свитча: отстаёт от штока и щёлкает
+jk = box('SW_Jacket', (0, 0, .07), (.66, .50, .16), M['jacket'], .03, 3); boolean(jk, [cyl('h', (0, 0, .07), .222, .4, M['jacket'], 40)])
+for y in (-.155, .155): boolean(jk, [prism('jl', [(.30, .15), (.480, .15), (.528, .10), (.528, .06), (.470, -.02), (.420, -.07), (.30, -.01)], y - .045, y + .045, M['jacket'], .010)], 'UNION')
+finish(jk)
+
+# пружина: по полтора прижатых витка у торцов, посередине ровный шаг
+def coil(z0, z1, dead=1.5, turns=7.5, r=.166, wire=.0150, per=30, ring=9):
+    total = turns + 2 * dead; n = int(total * per); pitch = wire * 2.06; act = (z1 - z0) - 2 * dead * pitch; out = []
     for i in range(n + 1):
-        t = i / n; a = t * turns * 2 * math.pi
-        # витки у торцов прижаты
-        e = t + .035 * math.sin(2 * math.pi * t) * -1
-        c = Vector((r * math.cos(a), r * math.sin(a), z0 + (z1 - z0) * e))
-        rad = Vector((math.cos(a), math.sin(a), 0))
-        for j in range(ring):
-            b = 2 * math.pi * j / ring; out.append(c + rad * wire * math.cos(b) + Vector((0, 0, wire * math.sin(b))))
+        w = i / n * total; a = w * 2 * math.pi
+        z = z0 + (w * pitch if w < dead else dead * pitch + (w - dead) / turns * act if w < dead + turns else dead * pitch + act + (w - dead - turns) * pitch)
+        c = Vector((r * math.cos(a), r * math.sin(a), z)); rad = Vector((math.cos(a), math.sin(a), 0))
+        out += [c + rad * wire * math.cos(2*math.pi*j/ring) + Vector((0, 0, wire * math.sin(2*math.pi*j/ring))) for j in range(ring)]
     return out, n
-v0, n = helix(-.395, .52); v1, _ = helix(-.395, .12); ring = 7
+v0, n = coil(-.345, .475); v1, _ = coil(-.345, .075); ring = 9
 f = [(i*ring+j, i*ring+(j+1) % ring, (i+1)*ring+(j+1) % ring, (i+1)*ring+j) for i in range(n) for j in range(ring)] + [tuple(range(ring))[::-1], tuple(n*ring + j for j in range(ring))]
-me = D.meshes.new('Switch_Spring'); me.from_pydata(v0, [], f); me.materials.append(M['spring']); spring = link(O.new('Switch_Spring', me))
+me = D.meshes.new('SW_Spring'); me.from_pydata(v0, [], f); me.materials.append(M['spring']); spring = link(O.new('SW_Spring', me))
 spring.shape_key_add(name='Basis'); sk = spring.shape_key_add(name='Compress')
 for i, c in enumerate(v1): sk.data[i].co = c
 activate(spring); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
-for o in (spring, moving, fixed):
-    for p in o.data.polygons: p.use_smooth = True
+for q in spring.data.polygons: q.use_smooth = True
+
+# контакты: неподвижная пластинка между ножками и подвижная вилка с двумя лепестками
+fixed = prism('SW_Contact_Fixed', [(.462, -.46), (.480, -.46), (.480, .17), (.470, .215), (.452, .215), (.462, .17)], -.062, .062, GOLD, .005)
+boolean(fixed, [rot_cyl((.487, 0, .12), .040, .030, 'x', GOLD)], 'UNION'); finish(fixed)
+def strip(pts, y, width, thick=.016):
+    out = []
+    for i, (x, z) in enumerate(pts):
+        a_, b_ = Vector(pts[max(i-1, 0)]), Vector(pts[min(i+1, len(pts)-1)]); t = (b_ - a_).normalized(); nn = Vector((-t.y, t.x)) * thick / 2
+        for yy in (y - width/2, y + width/2): out += [(x + nn.x, yy, z + nn.y), (x - nn.x, yy, z - nn.y)]
+    return out
+NN = 26; zs = [-.46 + .76 * i / (NN-1) for i in range(NN)]
+g_ = lambda z, c, w: math.exp(-((z - c) / w) ** 2)
+arm0 = [(.565 - .046 * g_(z, .08, .085), z) for z in zs]; arm1 = [(.565 - .092 * g_(z, .08, .10) - .010 * g_(z, .28, .2), z) for z in zs]
+mid = [z for z in zs if z > -.10]; tongue0 = [(.563, z) for z in mid]; tongue1 = [(.563 - .040 * g_(z, .12, .16), z) for z in mid]
+bar = [zs[-3], zs[-2], zs[-1]]
+P0 = [strip(arm0, y, .075) for y in (-.155, .155)] + [strip(tongue0, 0, .13)] + [strip([(arm0[-3+i][0], z) for i, z in enumerate(bar)], 0, .385)] + [strip(arm0[:6], 0, .385)]
+P1 = [strip(arm1, y, .075) for y in (-.155, .155)] + [strip(tongue1, 0, .13)] + [strip([(arm1[-3+i][0], z) for i, z in enumerate(bar)], 0, .385)] + [strip(arm1[:6], 0, .385)]
+va, vb, fc = [], [], []
+for q0, q1 in zip(P0, P1):
+    o0 = len(va); k_ = len(q0) // 4; va += q0; vb += q1
+    for i in range(k_ - 1):
+        a_, b_ = o0 + i*4, o0 + (i+1)*4; fc += [(a_, b_, b_+2, a_+2), (a_+1, a_+3, b_+3, b_+1), (a_, a_+1, b_+1, b_), (a_+2, b_+2, b_+3, a_+3)]
+    fc += [(o0, o0+2, o0+3, o0+1), (o0+4*k_-4, o0+4*k_-3, o0+4*k_-1, o0+4*k_-2)]
+dot = [(math.cos(2*math.pi*i/20) * .036, .12 + math.sin(2*math.pi*i/20) * .036) for i in range(20)]
+for tgt, x0 in ((va, .563), (vb, .523)): 
+    for dx, sc in ((-.004, 1), (-.018, .85)): tgt += [(x0 + dx, y * sc, .12 + (z - .12) * sc) for y, z in dot]
+o0 = len(va) - 40; fc += [(o0+i, o0+(i+1) % 20, o0+20+(i+1) % 20, o0+20+i) for i in range(20)] + [tuple(o0+20+i for i in range(20))]
+me = D.meshes.new('SW_Contact_Moving'); me.from_pydata(va, [], fc); me.materials.append(GOLD); moving = link(O.new('SW_Contact_Moving', me))
+moving.shape_key_add(name='Basis'); sk = moving.shape_key_add(name='Press')
+for i, c in enumerate(vb): sk.data[i].co = c
+activate(moving); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+blade = lambda x, y: prism('pin', [(x-.055, -.42), (x+.055, -.42), (x+.055, -.86), (x+.028, -.94), (x-.028, -.94), (x-.055, -.86)], y - .018, y + .018, GOLD, .006)
+pins = finish(join('SW_Pins', [blade(-.381, .254), blade(.254, .508)]))
+
+# кусок пластины и платы с гнездом hot-swap, в которые свитч защёлкивается
+sp = box('SW_Plate', (0, 0, -.075), (2.05, 1.90, .15), M['plate'], .02, 2); boolean(sp, [box('h', (0, 0, -.075), (1.405, 1.405, .5), M['plate'])]); finish(sp)
+sb = box('SW_PCB', (0, 0, -.58), (2.05, 1.90, .16), M['pcb'], .012, 1)
+boolean(sb, [cyl('h', (0, 0, -.58), .205, .5, M['pcb'], 36)] + [cyl('h', (x, 0, -.58), .092, .5, M['pcb'], 20) for x in (-.508, .508)] + [cyl('h', (x, y, -.58), .075, .5, M['pcb'], 20) for x, y in ((-.381, .254), (.254, .508))])
+KX_, KY_ = KEYS['KeyK'].location.xy
+uv = sb.data.uv_layers.new(name='UVMap')
+for q in sb.data.polygons:
+    for l in q.loop_indices:
+        c = sb.data.vertices[sb.data.loops[l].vertex_index].co
+        uv.data[l].uv = ((c.x + KX_ + 15.55) / 31.1, (c.y + KY_ + 6.25) / 12.5) if q.normal.z > .5 else (.001, .001)
+so = join('SW_Socket', [cyl('s', (-.381, .254, -.76), .165, .19, M['chip'], 28), cyl('s', (.254, .508, -.76), .165, .19, M['chip'], 28), box('s', (-.06, .381, -.75), (.72, .20, .17), M['chip'], .03, 2)]); finish(so)
+pads = finish(join('SW_Pads', [box('p', (-.63, .254, -.69), (.20, .22, .05), M['solder'], .012, 1), box('p', (.50, .508, -.69), (.20, .22, .05), M['solder'], .012, 1)]))
+detail = [b0, t0, logo, jk, spring, fixed, moving, pins, sp, sb, so, pads] + fines
 
 # ---------- 3. расстановка свитчей и стабилизаторов ----------
 old = [(o.location.x, o.location.y) for o in O if o.name.startswith('Switch.') or o.name == 'Switch']
@@ -245,7 +324,7 @@ for x, y in old:
         i += 1; s = place(O.new(f'Stab_{i:02d}', stab.data), (x, y, PLATE_Z)); link(s); holes.append((x, y, .76, 1.34))
 print('стабилизаторов', i, 'K', k_pos)
 D.objects.remove(stab); D.objects.remove(housing)
-for o in stems + [jacket, spring, fixed, moving, pins]: place(o, (*k_pos, PLATE_Z))
+for o in stems + detail: place(o, (*k_pos, PLATE_Z))
 
 # ---------- 4. пластина и плата ----------
 def grid_cut(o, z, h):
@@ -314,6 +393,6 @@ g = defaultdict(int); seen = set()
 for o in O:
     if o.type == 'MESH': g[o.name.split('_')[0]] += tris(o)
 print('треугольников', dict(g), sum(g.values()))
-print('свитч', tris(O['Switch_KeyK']), 'шток', [tris(s) for s in stems], 'пружина', tris(spring), 'пластина', tris(plate), 'плата', tris(pcb))
+print('свитч', tris(O['Switch_KeyK']), 'шток', [tris(s) for s in stems], 'пружина', tris(spring), 'подробный свитч', sum(tris(o) for o in detail), 'пластина', tris(plate), 'плата', tris(pcb))
 bpy.ops.wm.save_as_mainfile(filepath=OUT.replace('.glb', '.blend'))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_apply=False, export_morph=True, export_morph_normal=True, export_vertex_color='MATERIAL', export_texcoords=True)
