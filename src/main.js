@@ -4,9 +4,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { CAPS, LINKS, SWITCHES, comma, rub } from './config.js'
 import { createStage } from './scene/stage.js'
 import { createSound } from './sound.js'
-import { DEMO_WORD, DETAILS, SECTIONS, T, createStory, state as S } from './story.js'
+import { DEMO_WORD, DETAILS, MOBILE, SECTIONS, T, createStory, state as S } from './story.js'
 
 gsap.registerPlugin(ScrollTrigger)
+ScrollTrigger.config({ ignoreMobileResize: true })
 gsap.ticker.lagSmoothing(500, 33)
 
 const $ = (s) => document.querySelector(s)
@@ -29,7 +30,7 @@ $('.price').innerHTML = [...rub(12900).replace(/\s/g, ' ')].map((c) => `<span ar
 const LABEL_Y = [335, 430, 530, 650]
 const LINE_W = [100, 86, 62, 50]
 $$('.labels li').forEach((li, i) => { li.style.top = `calc(${LABEL_Y[i]} * var(--u))`; li.querySelector('i').style.width = `calc(${LINE_W[i]} * var(--u))` })
-$('[data-picker]').innerHTML = Object.entries(SWITCHES).map(([id, s]) => `<button class="pick" type="button" data-id="${id}" style="--c:${s.color}"><span class="pick__name">${s.name}</span><span class="pick__spec">${s.type}, ${s.force} гс, ход ${comma(s.travel)} мм, звук ${s.loud}</span><span class="pick__bar" style="width:calc(${s.travel * 70} * var(--u))"><i></i><b style="right:${(s.act / s.travel) * 100}%"></b></span></button>`).join('')
+$('[data-picker]').innerHTML = Object.entries(SWITCHES).map(([id, s]) => `<button class="pick" type="button" data-id="${id}" style="--c:${s.color}"><span class="pick__name">${s.name}</span><span class="pick__spec">${s.type}, ${s.force} гс, ход ${comma(s.travel)} мм, звук ${s.loud}</span><span class="pick__bar" style="--mm:${s.travel}"><i></i><b style="right:${(s.act / s.travel) * 100}%"></b></span></button>`).join('')
 $('[data-caps]').innerHTML = Object.entries(CAPS).map(([id, c]) => `<button class="cap" type="button" data-id="${id}">${c.name}</button>`).join('')
 
 // ---------- шкала и переходы по разделам ----------
@@ -147,11 +148,11 @@ function widths(text) {
 // Чем длиннее слово, тем уже буквы: строка всегда занимает одно место
 function fit(text) {
   if (!text) return
-  const room = Math.min(innerWidth, (innerHeight * 1512) / 945) * 0.80
+  const room = MOBILE ? innerWidth - 62 : Math.min(innerWidth, (innerHeight * 1512) / 945) * 0.80
   const [thin, wide] = widths(text)
   const w = 25 + 126 * clamp((room - thin) / Math.max(1, wide - thin))
   typedBox.style.fontStretch = `${w.toFixed(1)}%`
-  typedBox.style.fontSize = thin > room ? `calc(${(240 * room) / thin} * var(--u))` : ''
+  typedBox.style.fontSize = thin > room ? `${(parseFloat(getComputedStyle(probe).fontSize) * room) / thin}px` : ''
 }
 function show(text) {
   if (text === shown) return
@@ -210,23 +211,53 @@ addEventListener('blur', () => { stage?.board.releaseAll(); wake() })
 let mouseKey = null
 const pressable = (e) => stage && (canType() || inHero()) && !e.target.closest('a, button')
 addEventListener('pointermove', (e) => {
-  if (!stage) return
+  if (!stage || e.pointerType === 'touch') return
   stage.pointer.tx = (e.clientX / innerWidth) * 2 - 1
   stage.pointer.ty = (e.clientY / innerHeight) * 2 - 1
   document.body.classList.toggle('can-press', Boolean(pressable(e) && stage.pick(e.clientX, e.clientY)))
   wake()
 })
+const charOf = (code) => (code === 'Backspace' ? '\b' : code === 'Enter' ? '\n' : charFor(code))
+let touch = null // палец: сначала ждём, вдруг это прокрутка
 addEventListener('pointerdown', (e) => {
+  touch = null
   if (e.button !== 0 || !pressable(e)) return
   const k = stage.pick(e.clientX, e.clientY)
   if (!k) return
+  if (e.pointerType === 'touch') { touch = { code: k.code, x: e.clientX, y: e.clientY }; return }
   e.preventDefault()
   mouseKey = k.code
-  hit(k.code, k.code === 'Backspace' ? '\b' : k.code === 'Enter' ? '\n' : charFor(k.code))
+  hit(k.code, charOf(k.code))
 })
 const mouseUp = () => { if (mouseKey) { const c = mouseKey; mouseKey = null; setTimeout(() => lift(c), 70) } }
-addEventListener('pointerup', mouseUp)
-addEventListener('pointercancel', mouseUp)
+addEventListener('pointerup', (e) => {
+  if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 12) tap(touch.code, charOf(touch.code))
+  touch = null
+  mouseUp()
+})
+addEventListener('pointercancel', () => { touch = null; mouseUp() })
+function tap(code, char) { hit(code, char); setTimeout(() => lift(code), 110) }
+
+// телефон: можно открыть его клавиатуру, буквы нажимают те же клавиши на модели
+if (matchMedia('(pointer: coarse)').matches) {
+  $('[data-hint]').innerHTML = 'Нажимайте клавиши пальцем'
+  const input = $('[data-phone-input]')
+  const button = $('[data-phone-keys]')
+  button.hidden = false
+  const codes = Object.fromEntries([...Object.entries(EN), ...Object.entries(ANY), ...Object.entries(RU)].map(([c, ch]) => [ch, c]))
+  const codeFor = (ch) => { const c = ch.toLowerCase(); return codes[c] || (/[a-z]/.test(c) ? `Key${c.toUpperCase()}` : /\d/.test(c) ? `Digit${c}` : 'Space') }
+  button.addEventListener('click', () => { input.value = '\u200b'; input.focus({ preventScroll: true }) })
+  input.addEventListener('input', () => {
+    if (!canType()) { input.blur(); return }
+    const text = input.value.replace(/\u200b/g, '')
+    if (!input.value) tap('Backspace', '\b')
+    ;[...text].forEach((ch) => tap(codeFor(ch), ch))
+    input.value = '\u200b' // невидимый символ, чтобы ловить стирание
+  })
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); e.stopPropagation() })
+}
+// поворот экрана меняет раскладку целиком
+matchMedia('(max-aspect-ratio: 1/1)').addEventListener('change', () => location.reload())
 
 // ---------- цвета ----------
 let chosen = null // выбор посетителя действует, пока он в этом разделе
@@ -244,7 +275,7 @@ function updateCaps(t) {
   shownSet = set
   $$('.cap').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === set))
   const c = CAPS[set]
-  $('[data-caps-about]').textContent = `${c.about}. Отдельно ${rub(c.price)}`
+  $('[data-caps-about]').innerHTML = `${c.about}. <span class="nowrap">Отдельно ${rub(c.price)}</span>`
 }
 $$('.cap').forEach((b) => b.addEventListener('click', () => {
   chosen = b.dataset.id
@@ -295,6 +326,7 @@ const beam = { from: -40, to: 44, period: 7.5, length: 2.4 }
 // ---------- раздел, шкала, звуки переходов ----------
 const section = () => { let r = null; SECTIONS.forEach((s) => { if (time >= s.from && time <= s.to) r = s }); return r }
 const fill = $('.gauge__fill')
+const setFill = (v) => { fill.style.transform = MOBILE ? `scaleX(${v})` : `scaleY(${v})` }
 const value = $('.gauge__value')
 const ticks = $$('.gauge a')
 const cues = [
@@ -314,7 +346,7 @@ function onTime(t) {
     const next = SECTIONS[i + 1]
     ticks[i].toggleAttribute('aria-current', t >= s.from && (!next || t < next.from))
   })
-  fill.style.transform = `scaleY(${t / T.end})`
+  setFill(t / T.end)
   const h = gauge.offsetHeight
   value.textContent = `${comma((t / T.end) * 3.8)} мм`
   value.style.transform = t < 0.6 ? `translate(-22px, ${-30 + (t / 0.6) * 20}px)` : `translateY(${(t / T.end) * h - 11}px)`
@@ -387,8 +419,10 @@ function tick(_, deltaMs) {
   setVar('--bg-b', `#${stage.mood.b.getHexString()}`)
   if (busy) wake(2)
   // если видеокарта не успевает, снижаем чёткость, а не плавность
-  slow = deltaMs > 21 ? slow + 1 : Math.max(0, slow - 1)
-  if (slow > 45 && stage.size.dpr > 1) { stage.size.cap = Math.max(1, stage.size.dpr - 0.25); stage.resize(); slow = 0 }
+  // порог выше 33 мс: в режиме энергосбережения телефон сам держит 30 кадров, это не повод мылить картинку
+  const least = MOBILE ? 1.5 : 1
+  slow = deltaMs > (MOBILE ? 40 : 24) ? slow + 1 : Math.max(0, slow - 1)
+  if (slow > 45 && stage.size.dpr > least) { stage.size.cap = Math.max(least, stage.size.dpr - 0.25); stage.resize(); slow = 0 }
 }
 
 async function start() {
@@ -397,7 +431,7 @@ async function start() {
   value.style.transform = 'translate(-22px, -30px)'
   try {
     await Promise.all([document.fonts.load('1000 100px Flex', 'KПр'), document.fonts.load('400 16px Flex', 'аa₽')])
-    stage = await createStage(canvas, { calm, onProgress: (p) => { load.v = Math.min(1, p); fill.style.transform = `scaleY(${load.v})` } })
+    stage = await createStage(canvas, { calm, mobile: MOBILE, onProgress: (p) => { load.v = Math.min(1, p); setFill(load.v) } })
   } catch (error) {
     console.warn('3D-сцена не запустилась:', error.message)
     root.classList.add('no-webgl')
@@ -437,7 +471,8 @@ async function start() {
   }
   ScrollTrigger.refresh()
   gsap.ticker.add(tick)
-  addEventListener('resize', () => { stage.resize(); shown && fit(shown); wake(5) })
+  let lastW = innerWidth
+  addEventListener('resize', () => { if (MOBILE && innerWidth === lastW) return; lastW = innerWidth; stage.resize(); shown && fit(shown); wake(5) })
   root.classList.add('is-ready')
   if (import.meta.env.DEV) window.__klak = { gsap, programs: () => stage.renderer.info.programs.length, stage, intro, state: S, tl, sound, get time() { return time }, get typed() { return shown } }
 }

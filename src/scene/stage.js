@@ -25,7 +25,18 @@ function createFloor() {
   return floor
 }
 
-export async function createStage(canvas, { calm, onProgress }) {
+// На телефоне высота окна прыгает вместе с панелью браузера, поэтому меряем устойчивые величины
+function measure() {
+  const probe = document.createElement('i')
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden'
+  document.body.append(probe)
+  const read = (h) => { probe.style.height = h; return probe.getBoundingClientRect().height || innerHeight }
+  const out = { full: read('100lvh'), safe: read('100svh') }
+  probe.remove()
+  return out
+}
+
+export async function createStage(canvas, { calm, mobile, onProgress }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 0.92
@@ -64,12 +75,15 @@ export async function createStage(canvas, { calm, onProgress }) {
 
   const mood = { key: MOODS.stock.key.clone(), rim: MOODS.stock.rim.clone(), glow: MOODS.stock.glow.clone(), a: MOODS.stock.bg[0].clone(), b: MOODS.stock.bg[1].clone() }
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
-  const size = { w: 1, h: 1, dpr: 1 }
+  const size = { w: 1, h: 1, safe: 1, dpr: 1 }
+  const offset = { x: 0, y: 0 }
 
   function resize() {
+    const { full, safe } = measure()
     size.w = window.innerWidth
-    size.h = window.innerHeight
-    size.dpr = Math.min(window.devicePixelRatio || 1, size.cap || 1.75)
+    size.h = mobile ? full : window.innerHeight
+    size.safe = mobile ? safe : size.h // видимая высота без панелей браузера
+    size.dpr = Math.min(window.devicePixelRatio || 1, size.cap || (mobile ? 2.25 : 1.75))
     renderer.setPixelRatio(size.dpr)
     renderer.setSize(size.w, size.h, false)
   }
@@ -88,11 +102,14 @@ export async function createStage(canvas, { calm, onProgress }) {
     const aspect = w / h
     const tanX = 18 / s.lens
     const tanY = tanX / RATIO
-    const fitted = aspect >= RATIO ? tanY : tanX / aspect // кадр 1512×945 всегда помещается целиком
+    const roomy = mobile ? Math.max(1, w / (size.safe * 0.56)) : 1 // планшет и короткий телефон: модель меньше, чтобы не закрыть текст
+    const fitted = aspect >= RATIO ? tanY : (tanX / aspect) * roomy // кадр 1512×945 всегда помещается целиком
     camera.fov = THREE.MathUtils.radToDeg(Math.atan(fitted) * 2)
     camera.aspect = aspect
     const unit = Math.min(w, h * RATIO)
-    camera.setViewOffset(w, h, s.shiftX * unit, -s.shiftY * unit, w, h)
+    offset.x = s.shiftX * unit
+    offset.y = -s.shiftY * unit + h / 2 - s.cy * size.safe // cy: где по высоте экрана стоит центр кадра
+    camera.setViewOffset(w, h, offset.x, offset.y, w, h)
     target.set(s.tx, s.ty, s.tz)
     const az = degToRad(s.az)
     const el = degToRad(s.el)
@@ -149,11 +166,11 @@ export async function createStage(canvas, { calm, onProgress }) {
     camera.updateMatrixWorld()
     const high = 2 * SHOW * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) // высота кадра на этом расстоянии
     showEuler.set(degToRad(s.showX), degToRad(s.showY) + pointer.x * 0.12, 0)
-    local.compose(showPos.set(high * s.showDx, high * s.showDy, -SHOW), showQ.setFromEuler(showEuler), showS.setScalar((high * 0.70) / 1.95))
-    // сдвиг кадра камеры не должен сдвигать свитч
-    const unit = Math.min(size.w, size.h * RATIO)
-    local.elements[12] += (s.shiftX * unit / size.h) * high
-    local.elements[13] -= (-s.shiftY * unit / size.h) * high
+    const wide = (high * size.w) / size.h
+    const scale = Math.min((high * 0.70) / 1.95, (wide * (mobile ? 0.86 : 0.9)) / 2.35, (((high * size.safe) / size.h) * 0.37) / 1.7 + (mobile ? 0 : 99))
+    const x = size.w / 2 + s.showDx * size.h
+    const y = s.showCy * size.safe
+    local.compose(showPos.set(((x - size.w / 2 + offset.x) / size.h) * high, -((y - size.h / 2 + offset.y) / size.h) * high, -SHOW), showQ.setFromEuler(showEuler), showS.setScalar(scale))
     s.show = show.multiplyMatrices(camera.matrixWorld, local)
     if (board.update(s, t, dt)) busy = true
     normal.set(0, 0, 1).transformDirection(board.solo.matrixWorld).transformDirection(camera.matrixWorldInverse)
@@ -175,9 +192,14 @@ export async function createStage(canvas, { calm, onProgress }) {
   return { board, camera, frame, mood, pick, pointer, renderer, resize, scene, size }
 }
 
+// Ракурс через углы: удобнее для узкого экрана
+export function orbit({ to = [0, 1, 0], az, el, dist, lens, cy }) {
+  return { tx: to[0], ty: to[1], tz: to[2], az, el, dist, lens, shiftX: 0, shiftY: 0, roll: 0, cy }
+}
+
 // Перевод ракурса из Blender (ось Z вверх) в состояние камеры
 export function shot({ pos, to, lens, shift = [0, 0], roll = 0 }) {
   const d = [pos[0] - to[0], pos[2] - to[2], -(pos[1] - to[1])]
   const dist = Math.hypot(...d)
-  return { tx: to[0], ty: to[2], tz: -to[1], dist, az: (Math.atan2(d[0], d[2]) * 180) / Math.PI, el: (Math.asin(d[1] / dist) * 180) / Math.PI, lens, shiftX: shift[0], shiftY: shift[1], roll }
+  return { tx: to[0], ty: to[2], tz: -to[1], dist, az: (Math.atan2(d[0], d[2]) * 180) / Math.PI, el: (Math.asin(d[1] / dist) * 180) / Math.PI, lens, shiftX: shift[0], shiftY: shift[1], roll, cy: 0.5 }
 }
