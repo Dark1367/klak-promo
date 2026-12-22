@@ -16,7 +16,7 @@ function createFloor() {
   material.onBeforeCompile = (s) => {
     s.vertexShader = `varying vec2 vFloor;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor=position.xy;')
     s.fragmentShader = `varying vec2 vFloor;\nfloat grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\n${s.fragmentShader}`
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat r=length(vFloor*vec2(.8,1.25)); diffuseColor.a*=1.-smoothstep(16.,58.,r); diffuseColor.rgb*=.94+.12*grain(floor(vFloor*26.));')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat r=length(vFloor*vec2(.8,1.25)); diffuseColor.a*=1.-smoothstep(18.,58.,r); diffuseColor.rgb*=.94+.12*grain(floor(vFloor*26.));')
   }
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(170, 130), material)
   floor.rotation.x = -Math.PI / 2
@@ -35,18 +35,17 @@ export async function createStage(canvas, { calm, onProgress }) {
   RectAreaLightUniformsLib.init()
 
   const [gltf, pcb] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}models/klak-promo.glb`, (e) => onProgress?.(e.loaded / 1352576)),
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}models/klak-promo.glb`, (e) => onProgress?.(e.loaded / 1200000)),
     new THREE.TextureLoader().loadAsync(`${base}textures/pcb.webp`),
   ])
 
   const scene = new THREE.Scene()
   scene.environment = createStudio(renderer)
-  scene.fog = new THREE.Fog(0x101113, 900, 1000) // в разрезе прячет дальние ряды
   const camera = new THREE.PerspectiveCamera(24, RATIO, 0.1, 400)
   const board = new Keyboard(gltf, { pcb })
   board.calm = calm
   board.group.rotation.order = 'YXZ'
-  scene.add(board.group)
+  scene.add(board.group, board.solo)
 
   const key = new THREE.SpotLight(0xffffff, 0, 0, 0.5, 0.7, 0)
   key.position.set(-26, 46, 16)
@@ -63,7 +62,7 @@ export async function createStage(canvas, { calm, onProgress }) {
   const floor = createFloor()
   scene.add(key, key.target, rim, strip, floor)
 
-  const mood = { key: MOODS.graphite.key.clone(), rim: MOODS.graphite.rim.clone(), glow: MOODS.graphite.glow.clone(), a: MOODS.graphite.bg[0].clone(), b: MOODS.graphite.bg[1].clone() }
+  const mood = { key: MOODS.stock.key.clone(), rim: MOODS.stock.rim.clone(), glow: MOODS.stock.glow.clone(), a: MOODS.stock.bg[0].clone(), b: MOODS.stock.bg[1].clone() }
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const size = { w: 1, h: 1, dpr: 1 }
 
@@ -75,6 +74,13 @@ export async function createStage(canvas, { calm, onProgress }) {
     renderer.setSize(size.w, size.h, false)
   }
 
+  const SHOW = 34 // расстояние от камеры до показанного свитча
+  const show = new THREE.Matrix4()
+  const local = new THREE.Matrix4()
+  const showPos = new THREE.Vector3()
+  const showQ = new THREE.Quaternion()
+  const showS = new THREE.Vector3()
+  const showEuler = new THREE.Euler()
   const target = new THREE.Vector3()
   const normal = new THREE.Vector3()
   function applyCamera(s) {
@@ -91,7 +97,7 @@ export async function createStage(canvas, { calm, onProgress }) {
     const az = degToRad(s.az)
     const el = degToRad(s.el)
     camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(s.dist).add(target)
-    camera.near = Math.max(0.05, s.dist * 0.12)
+    camera.near = Math.max(0.05, s.dist * 0.10)
     camera.far = s.dist + 160
     camera.up.set(Math.sin(degToRad(s.roll)), Math.cos(degToRad(s.roll)), 0)
     camera.lookAt(target)
@@ -139,12 +145,18 @@ export async function createStage(canvas, { calm, onProgress }) {
     floor.material.opacity = s.floor
     floor.visible = s.floor > 0.002
 
-    scene.fog.near = s.dist + s.fogA
-    scene.fog.far = s.dist + s.fogB
-    scene.fog.color.copy(mood.a)
-    if (board.update(s, t, dt)) busy = true
+    // место показа свитча: перед камерой, немного сверху и вполоборота
     camera.updateMatrixWorld()
-    normal.set(0, 0, 1).transformDirection(g.matrixWorld).transformDirection(camera.matrixWorldInverse)
+    const high = 2 * SHOW * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) // высота кадра на этом расстоянии
+    showEuler.set(degToRad(s.showX), degToRad(s.showY) + pointer.x * 0.12, 0)
+    local.compose(showPos.set(high * s.showDx, high * s.showDy, -SHOW), showQ.setFromEuler(showEuler), showS.setScalar((high * 0.76) / 1.95))
+    // сдвиг кадра камеры не должен сдвигать свитч
+    const unit = Math.min(size.w, size.h * RATIO)
+    local.elements[12] += (s.shiftX * unit / size.h) * high
+    local.elements[13] -= (-s.shiftY * unit / size.h) * high
+    s.show = show.multiplyMatrices(camera.matrixWorld, local)
+    if (board.update(s, t, dt)) busy = true
+    normal.set(0, 0, 1).transformDirection(board.solo.matrixWorld).transformDirection(camera.matrixWorldInverse)
     board.uniforms.uCutNormal.value.copy(normal)
     renderer.render(scene, camera)
     return busy

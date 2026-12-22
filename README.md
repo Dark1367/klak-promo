@@ -23,9 +23,9 @@ npm run dev
 
 | Файл | Что внутри |
 |---|---|
-| `src/story.js` | вся анимация по скроллу: один таймлайн GSAP, время переходов в объекте `T` |
+| `src/story.js` | вся анимация по скроллу: один таймлайн GSAP, время переходов в объекте `T`, кадры вступления в `DETAILS` |
 | `src/main.js` | ScrollTrigger, печать, выбор свитча и набора, вступление |
-| `src/scene/keyboard.js` | клавиши, слои, свитч, плоскость среза, волны |
+| `src/scene/keyboard.js` | клавиши, слои, волны и свитч, который выходит к зрителю и раскрывается |
 | `src/scene/stage.js` | камера, свет, стол |
 | `src/scene/palettes.js` | цвета наборов и свет под них |
 | `src/sound.js` | щелчки через Web Audio |
@@ -35,11 +35,11 @@ npm run dev
 
 ## Модель
 
-`public/models/klak-promo.glb`, 1,35 МБ, сжатие Meshopt. Проверка имён и размера: `npm run check:model`.
+`public/models/klak-promo.glb`, 1,2 МБ, сжатие Meshopt. Проверка имён и размера: `npm run check:model`.
 
 - `Key_*`: 82 клавиши, имя совпадает с кодом клавиши в браузере (`Key_KeyK`, `Key_Enter`).
 - `Switch_*`: свитч под каждой клавишей, все делят одну сетку.
-- `Plate`, `PCB`, `Case_*`, `Battery`, `Knob`, `Cable`: слои и корпус.
+- `Plate`, `PCB`, `Case`, `Battery`, `Knob`, `Cable`: слои и корпус.
 - `Stem_linear`, `Stem_tactile`, `Stem_clicky`, `Switch_Spring`, `Contact_*`: механизм свитча для разреза.
 
 Пересобрать модель (нужен Python с пакетом `bpy`):

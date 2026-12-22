@@ -19,6 +19,6 @@ ok('имена не повторяются', new Set(names).size === names.lengt
 ok('клавиши отдельно', by('Key_').length === 82, by('Key_').length)
 ok('у каждой клавиши свой свитч', by('Key_').every((n) => names.includes(n.replace('Key_', 'Switch_'))))
 ok('свитчи делят одну сетку', new Set(nodes.filter((n) => n.getName().startsWith('Switch_Key')).map((n) => n.getMesh())).size === 1)
-for (const n of ['Plate', 'PCB', 'PCB_Parts', 'Encoder', 'Case_Top', 'Case_Seam', 'Case_Bottom', 'Battery', 'Knob', 'Cable', 'Cable_Plug', 'Stem_linear', 'Stem_tactile', 'Stem_clicky', 'Stem_ClickJacket', 'Switch_Spring', 'Contact_Moving', 'Contact_Fixed', 'Switch_Pins']) ok(n, names.includes(n))
+for (const n of ['Plate', 'PCB', 'PCB_Parts', 'Encoder', 'Case', 'Battery', 'Knob', 'Cable', 'Cable_Plug', 'Stem_linear', 'Stem_tactile', 'Stem_clicky', 'Stem_ClickJacket', 'Switch_Spring', 'Contact_Moving', 'Contact_Fixed', 'Switch_Pins']) ok(n, names.includes(n))
 ok('пружина сжимается', nodes.find((n) => n.getName() === 'Switch_Spring').getMesh().listPrimitives()[0].listTargets().length === 1)
 console.log('треугольников в кадре', nodes.reduce((s, n) => s + tris(n.getMesh()), 0), 'в файле', doc.getRoot().listMeshes().reduce((s, m) => s + tris(m), 0))

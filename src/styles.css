@@ -74,7 +74,7 @@ h1, h2, h3, .wide { font-weight: 1000; font-stretch: 151%; letter-spacing: -0.04
 .hero__lead span { display: block; }
 
 /* ---------- 2. Разбор ---------- */
-.layers__title { position: absolute; left: calc(150 * var(--u)); top: calc(128 * var(--u)); font-size: calc(84 * var(--u)); }
+.layers__title { position: absolute; left: calc(150 * var(--u)); top: calc(128 * var(--u)); font-size: calc(68 * var(--u)); }
 .line { display: block; white-space: nowrap; }
 .line i { display: inline-block; font-style: normal; }
 .labels li { position: absolute; left: calc(150 * var(--u)); width: calc(400 * var(--u)); }
@@ -83,9 +83,6 @@ h1, h2, h3, .wide { font-weight: 1000; font-stretch: 151%; letter-spacing: -0.04
 .labels i { position: absolute; left: calc(290 * var(--u)); top: calc(17 * var(--u)); height: 1px; background: var(--line-strong); transform-origin: left; }
 
 /* ---------- 3. Свитч ---------- */
-#switch .front::before, #switch .front::after { content: ""; position: absolute; z-index: -1; bottom: calc(-1 * var(--oy)); height: calc(560 * var(--u)); background: radial-gradient(closest-side, rgba(16, 17, 19, 0.94) 30%, rgba(16, 17, 19, 0)); }
-#switch .front::before { left: calc(-120 * var(--u)); width: calc(840 * var(--u)); bottom: calc(-190 * var(--u)); }
-#switch .front::after { right: calc(-330 * var(--u)); width: calc(1080 * var(--u)); height: calc(820 * var(--u)); bottom: calc(-240 * var(--u)); }
 .switch__title { position: absolute; left: calc(150 * var(--u)); top: calc(128 * var(--u)); font-size: calc(52 * var(--u)); line-height: 1; }
 .stroke { position: absolute; left: calc(150 * var(--u)); bottom: calc(60 * var(--u)); width: calc(330 * var(--u)); }
 .stroke__value { margin-bottom: calc(16 * var(--u)); font-size: calc(60 * var(--u)); font-weight: 1000; font-stretch: 151%; letter-spacing: -0.045em; line-height: 0.9; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -129,6 +126,8 @@ h1, h2, h3, .wide { font-weight: 1000; font-stretch: 151%; letter-spacing: -0.04
 .footer { position: absolute; left: calc(48 * var(--u)); right: calc(48 * var(--u)); bottom: calc(30 * var(--u)); display: flex; justify-content: space-between; font-size: 15px; color: #a4aa9e; }
 
 
+/* во время крупных планов на экране только шапка */
+.is-detail .hero__lead, .is-detail .gauge { visibility: hidden; }
 .nowrap { white-space: nowrap; }
 body.can-press { cursor: pointer; }
 .fallback { position: fixed; z-index: 9; left: 48px; bottom: 48px; }
@@ -139,7 +138,7 @@ body.can-press { cursor: pointer; }
 .no-webgl .back, .no-webgl .front { position: static; width: auto; height: auto; visibility: visible; }
 .no-webgl section { position: relative; min-height: 60vh; padding: 14vh 150px 0; }
 .no-webgl section * { position: static; transform: none !important; opacity: 1 !important; clip-path: none !important; }
-.no-webgl .stroke, .no-webgl #switch .front::before, .no-webgl #switch .front::after { display: none; }
+.no-webgl .stroke { display: none; }
 .no-webgl .buy, .no-webgl .labels li, .no-webgl .footer { margin-top: 22px; }
 .no-webgl #hero { min-height: 100vh; background: url("/textures/poster.jpg") center / cover; }
 .no-webgl .klak { font-size: 200px; height: auto; }

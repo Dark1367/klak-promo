@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { CAPS, LINKS, SWITCHES, comma, rub } from './config.js'
 import { createStage } from './scene/stage.js'
 import { createSound } from './sound.js'
-import { DEMO_WORD, SECTIONS, T, createStory, state as S } from './story.js'
+import { DEMO_WORD, DETAILS, SECTIONS, T, createStory, state as S } from './story.js'
 
 gsap.registerPlugin(ScrollTrigger)
 gsap.ticker.lagSmoothing(500, 33)
@@ -231,16 +231,16 @@ addEventListener('pointercancel', mouseUp)
 // ---------- цвета ----------
 let chosen = null // выбор посетителя действует, пока он в этом разделе
 function capsSet(t) {
-  if (t < T.enter + 0.05 || t > T.dark + 0.36) return 'graphite'
-  return chosen || (t < T.retro ? 'lime' : 'retro')
+  if (t < T.enter + 0.05 || t > T.dark + 0.36) return 'stock'
+  return chosen || (t < T.lime ? 'graphite' : t < T.retro ? 'lime' : 'retro')
 }
 let shownSet = ''
 function updateCaps(t) {
   if (t < T.enter || t > T.dark + 0.36) chosen = null
   const set = capsSet(t)
   const dark = t > T.dark + 0.3
-  stage.board.recolor(set, now, set === 'lime' ? 'Enter' : set === 'retro' ? 'Escape' : 'KeyK', calm || dark)
-  if (shownSet === set) return
+  stage.board.recolor(set, now, { graphite: 'Enter', lime: 'KeyK', retro: 'Escape' }[set] || 'KeyK', calm || dark)
+  if (shownSet === set || !CAPS[set]) return
   shownSet = set
   $$('.cap').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === set))
   const c = CAPS[set]
@@ -255,16 +255,16 @@ $$('.cap').forEach((b) => b.addEventListener('click', () => {
 }))
 
 // ---------- вступление: луч света и волна, которая печатает KLAK ----------
-const intro = { t: 0, on: !calm, letters: [0.95, 1.2, 1.45, 1.72], codes: ['KeyK', 'KeyL', 'KeyA', 'KeyK'], done: 0 }
+const intro = { t: 0, on: !calm, letters: [2.15, 2.4, 2.65, 2.92], codes: ['KeyK', 'KeyL', 'KeyA', 'KeyK'], done: 0 }
 const klak = $$('.klak__l b')
 function heroLetter(code) {
   intro.codes.forEach((c, i) => { if (c === code) gsap.fromTo(klak[i], { scaleY: 0.72 }, { scaleY: 1, duration: 0.6, ease: 'elastic.out(1.1, 0.45)', overwrite: true }) })
 }
 S.intro = (k) => {
   let v = S.enter && k.code === 'Enter' ? S.enter : 0
-  if (intro.on && intro.t < 3.2) {
+  if (intro.on && intro.t < 4.2) {
     const x = (k.origin.x + 16.5) / 33
-    const a = (intro.t - 0.15 - x * 0.75) / 0.26
+    const a = (intro.t - 0.98 - x * 0.62) / 0.26 // волна бежит во втором кадре вступления
     if (a > 0 && a < 1) v = Math.max(v, Math.sin(a * Math.PI) * 0.9)
     intro.codes.forEach((c, i) => { if (c === k.code) { const b = (intro.t - intro.letters[i] + 0.07) / 0.2; if (b > 0 && b < 1) v = Math.max(v, Math.sin(b * Math.PI)) } })
   }
@@ -274,13 +274,17 @@ function playIntro(dt) {
   if (!intro.on) return false
   intro.t += dt
   const { t } = intro
+  const cuts = t < DETAILS[0].until ? 0 : t < DETAILS[1].until ? 1 : 2
+  root.classList.toggle('is-detail', cuts < 2)
+  if (cuts !== intro.cut) { intro.cut = cuts; if (cuts) sound.press('tactile', 0.6, 0, 1.2) }
   while (intro.done < 4 && t >= intro.letters[intro.done]) {
     gsap.fromTo(klak[intro.done], { scaleY: 0 }, { scaleY: 1, duration: 0.7, ease: 'elastic.out(1, 0.5)' })
     intro.done += 1
   }
-  return t < 3.4
+  return t < 4.4
 }
 function finishIntro() {
+  root.classList.remove('is-detail')
   intro.on = false
   gsap.killTweensOf(klak)
   gsap.set(klak, { scaleY: 1 })
@@ -351,22 +355,33 @@ function tick(_, deltaMs) {
   awake -= 1
   updateSwitch()
   const s = S
-  const lit = { keyI: s.keyI, envI: s.envI, rimI: s.rimI, glow: s.glow }
+  const lit = { keyI: s.keyI, envI: s.envI, rimI: s.rimI, glow: s.glow, follow: s.follow }
+  let pose = null
+  s.knob = 0
   if (time < T.burst) {
-    // первый экран темнее остальных: свет даёт бегущий луч
+    // вступление: два крупных плана склейками, потом вся клавиатура. Дальше по корпусу ходит луч
     const gone = clamp((time - T.press + 0.1) / 0.45)
-    const rise = calm || !intro.on ? 1 : clamp((intro.t - 1.1) / 1.6)
-    const phase = intro.on && intro.t < 2.6 ? intro.t / 2.6 : ((now % beam.period) / beam.length)
-    const x = clamp(phase)
-    s.stripX = beam.from + (beam.to - beam.from) * x
-    s.stripI = calm ? 0 : Math.sin(x * Math.PI) * 13 * (1 - gone)
-    const base = 0.62 + 0.38 * gone
-    s.keyI *= rise * base
-    s.envI *= (0.18 + 0.82 * rise) * (calm ? 1 : base)
-    s.glow *= clamp((calm || !intro.on ? 9 : intro.t - 0.5) / 1.4)
+    const detail = intro.on ? DETAILS.findIndex((d) => intro.t < d.until) : -1
+    if (detail >= 0) {
+      pose = Object.fromEntries(Object.keys(DETAILS[0].pose).map((k) => [k, s[k]]))
+      Object.assign(s, DETAILS[detail].pose, { follow: 0 })
+      pose.follow = lit.follow
+      s.knob = -intro.t * 1.9
+      s.stripX = detail ? -30 + (intro.t - 0.95) * 62 : 2 + intro.t * 24
+      s.stripI = 3.2
+      s.keyI *= 0.32
+      s.envI *= 0.62
+    } else {
+      const rise = calm || !intro.on ? 1 : clamp((intro.t - 1.9) / 1.3)
+      const x = clamp((now % beam.period) / beam.length)
+      s.stripX = beam.from + (beam.to - beam.from) * x
+      s.stripI = calm ? 0 : Math.sin(x * Math.PI) * 6 * (1 - gone)
+      s.keyI *= 0.35 + 0.65 * rise
+      s.envI *= 0.4 + 0.6 * rise
+    }
   } else s.stripI = 0
   const busy = stage.frame(s, now, dt)
-  Object.assign(S, lit)
+  Object.assign(S, pose, lit)
   setVar('--bg-a', `#${stage.mood.a.getHexString()}`)
   setVar('--bg-b', `#${stage.mood.b.getHexString()}`)
   if (busy) wake(2)
@@ -391,7 +406,7 @@ async function start() {
   const tl = createStory()
   setSwitch(switchId, false)
   // прогрев: один раз рисуем каждый раздел, чтобы шейдеры собрались до первого скролла
-  ;[3.4, 4.9, 6.2, 9.2, 11.6, 15].forEach((t) => { tl.time(t); stage.frame(S, 0, 0.016) })
+  ;[3.4, 4.5, 6.2, 9.2, 11.6, 15].forEach((t) => { tl.time(t); stage.frame(S, 0, 0.016) })
   tl.time(0)
   $('.track').style.height = `calc(100vh + ${T.end * 100 * SCREENS}vh)`
   if (calm) {
